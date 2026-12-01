@@ -2697,10 +2697,36 @@ const RegistrationAdmin = () => {
                                             <span className="text-gray-500 text-xs block">Telefone</span>
                                             <span className="text-white font-mono">{editingReg.participant.phone || '-'}</span>
                                         </div>
-                                        <div>
-                                            <span className="text-gray-500 text-xs block">Paróquia / Cidade</span>
-                                            <span className="text-white">{editingReg.participant.parish || editingReg.participant.city || '-'}</span>
+                                        {([
+                                            ['Contato de Emergência', editingReg.participant.emergency_phone],
+                                            ['Idade', editingReg.participant.birth_date ? `${calculateAge(editingReg.participant.birth_date)} anos (${new Date(editingReg.participant.birth_date + 'T12:00:00').toLocaleDateString('pt-BR')})` : null],
+                                            ['Sexo', editingReg.participant.gender],
+                                            ['Paróquia', editingReg.participant.parish],
+                                            ['Cidade', editingReg.participant.city],
+                                            ['Endereço', editingReg.participant.address],
+                                            ['Kit', editingReg.kit_option],
+                                            ['Camiseta', [editingReg.tshirt_size, editingReg.tshirt_size_2].filter(Boolean).join(' / ')],
+                                            ['Pernoite', editingReg.staying_on_site ? 'Sim' : 'Não'],
+                                        ] as [string, string | null | undefined][]).map(([label, value]) => (
+                                            <div key={label}>
+                                                <span className="text-gray-500 text-xs block">{label}</span>
+                                                <span className="text-white">{value || '-'}</span>
+                                            </div>
+                                        ))}
+                                        <div className="col-span-2">
+                                            <span className="text-gray-500 text-xs block">Filhos</span>
+                                            <span className="text-white">
+                                                {editingReg.children?.length
+                                                    ? editingReg.children.map(c => `${c.name} (${c.age} anos)`).join(', ')
+                                                    : 'Não'}
+                                            </span>
                                         </div>
+                                        {editingReg.notes && (
+                                            <div className="col-span-2">
+                                                <span className="text-gray-500 text-xs block">Observações / Cônjuge</span>
+                                                <span className="text-white whitespace-pre-line">{editingReg.notes}</span>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
 

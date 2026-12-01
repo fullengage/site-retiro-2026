@@ -843,22 +843,6 @@ const RegistrationPage = () => {
                                     />
                                 </div>
 
-                                {/* CPF */}
-                                <div>
-                                    <label className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
-                                        CPF (Opcional)
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="cpf"
-                                        value={formData.cpf}
-                                        onChange={handleChange}
-                                        onBlur={(e) => handleCheckIdentifier('cpf', e.target.value)}
-                                        placeholder="000.000.000-00"
-                                        className="w-full px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-secondary text-sm"
-                                    />
-                                </div>
-
                                 {/* Cidade */}
                                 <div>
                                     <label className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
