@@ -35,7 +35,12 @@ DECLARE
     v_event events%ROWTYPE;
     v_amount numeric;
     v_min_age int;
-    v_birth date := NULLIF(p_participant->>'birth_date', '')::date;
+    v_birth_raw text := NULLIF(btrim(p_participant->>'birth_date'), '');
+    v_birth date := CASE
+        WHEN v_birth_raw IS NULL THEN NULL
+        WHEN v_birth_raw ~ '^\d{2}/\d{2}/\d{4}$' THEN to_date(v_birth_raw, 'DD/MM/YYYY')
+        ELSE v_birth_raw::date
+    END;
 BEGIN
     SELECT * INTO v_event FROM events WHERE id = p_event_id;
     IF NOT FOUND THEN
@@ -55,7 +60,7 @@ BEGIN
         IF v_birth IS NULL THEN
             RAISE EXCEPTION 'Informe sua data de nascimento.';
         END IF;
-        IF v_birth > COALESCE(v_event.start_date, current_date) - make_interval(years => v_min_age) THEN
+        IF v_birth > (COALESCE(v_event.start_date, current_date) - make_interval(years => v_min_age))::date THEN
             RAISE EXCEPTION 'A inscrição é para maiores de % anos. Crianças entram como filhos do responsável.', v_min_age;
         END IF;
     END IF;
@@ -76,7 +81,7 @@ BEGIN
         INSERT INTO participants (full_name, email, phone, cpf, birth_date, gender, address, city, parish, emergency_phone)
         VALUES (
             p_participant->>'full_name', p_participant->>'email', p_participant->>'phone', p_participant->>'cpf',
-            v_birth, NULLIF(p_participant->>'gender', ''),
+            v_birth::text, NULLIF(p_participant->>'gender', ''),
             NULLIF(p_participant->>'address', ''), NULLIF(p_participant->>'city', ''),
             NULLIF(p_participant->>'parish', ''), NULLIF(p_participant->>'emergency_phone', '')
         ) RETURNING id INTO v_participant_id;
@@ -86,7 +91,7 @@ BEGIN
             email = COALESCE(NULLIF(p_participant->>'email', ''), email),
             phone = COALESCE(NULLIF(p_participant->>'phone', ''), phone),
             cpf = COALESCE(NULLIF(p_participant->>'cpf', ''), cpf),
-            birth_date = COALESCE(v_birth, birth_date),
+            birth_date = COALESCE(v_birth::text, birth_date),
             gender = COALESCE(NULLIF(p_participant->>'gender', ''), gender),
             address = COALESCE(NULLIF(p_participant->>'address', ''), address),
             city = COALESCE(NULLIF(p_participant->>'city', ''), city),
