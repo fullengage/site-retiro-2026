@@ -1,19 +1,64 @@
 import { supabase } from '../lib/supabase'
-import { Participant, RegistrationChild, RegistrationDetailed } from '../types/database'
+import { EventKitOption, Participant, RegistrationChild, RegistrationDetailed } from '../types/database'
+
+/**
+ * Valor da inscrição mostrado na tela e enviado para a função do banco.
+ * O formulário não pergunta mais kit nem camiseta. O preço continua nas opções
+ * já cadastradas no evento (events.kit_options), porque submit_event_registration
+ * cobra o preço da opção cujo nome recebe — e ignora o valor digitado no navegador.
+ * Não casado(a): primeira opção cujo nome não contém "casal" (no DNA, R$ 30).
+ * Casado(a): opção cujo nome contém "casal", se existir (no DNA, R$ 50); senão a individual.
+ */
+export function resolveRegistrationFee(
+    event: { kit_options?: EventKitOption[] | null } | null | undefined,
+    isMarried: boolean
+): { amount: number; optionName: string } {
+    const options = Array.isArray(event?.kit_options) ? event.kit_options : []
+    const coupleOption = options.find(option => /casal/i.test(option.name || ''))
+    const individualOption = options.find(option => !/casal/i.test(option.name || '')) ?? options[0]
+    const chosen = isMarried && coupleOption ? coupleOption : individualOption
+    const amount = Number(chosen?.price)
+    return {
+        amount: Number.isFinite(amount) ? amount : 0,
+        optionName: chosen?.name || ''
+    }
+}
 
 export interface SubmitRegistrationParams {
     participantData: Partial<Participant>
     eventId: string
-    kitOption: string
-    tshirtSize?: string
-    tshirtSize2?: string
+    event?: { kit_options?: EventKitOption[] | null } | null
+    isMarried?: boolean
     stayingOnSite?: boolean
-    paymentAmount: number
     notes?: string
     children?: RegistrationChild[]
 }
 
 export async function createEventRegistration(params: SubmitRegistrationParams) {
+    const fullName = params.participantData.full_name?.trim() || ''
+    const email = params.participantData.email?.trim() || ''
+    const phone = params.participantData.phone?.trim() || ''
+    const birthDate = params.participantData.birth_date?.trim() || ''
+    const gender = params.participantData.gender?.trim() || ''
+
+    if (!birthDate) {
+        throw new Error('Informe sua data de nascimento.')
+    }
+    if (!gender) {
+        throw new Error('Selecione o sexo (Feminino ou Masculino).')
+    }
+    if (!fullName || !email || !phone) {
+        throw new Error('Por favor, preencha todos os campos obrigatórios: Nome completo, E-mail, WhatsApp, Data de nascimento e Sexo.')
+    }
+    if (params.isMarried && !/cônjuge:\s*\S/i.test(params.notes || '')) {
+        throw new Error('Informe o nome do seu esposo(a).')
+    }
+
+    const fee = resolveRegistrationFee(params.event, !!params.isMarried)
+    if (!fee.optionName) {
+        throw new Error('Este evento não tem valor de inscrição configurado. Avise a organização.')
+    }
+
     const { data, error } = await supabase.rpc('submit_event_registration', {
         p_participant: {
             full_name: params.participantData.full_name?.trim(),
@@ -28,11 +73,11 @@ export async function createEventRegistration(params: SubmitRegistrationParams) 
             emergency_phone: params.participantData.emergency_phone || null
         },
         p_event_id: params.eventId,
-        p_kit_option: params.kitOption,
-        p_tshirt_size: params.tshirtSize || null,
-        p_tshirt_size_2: params.tshirtSize2 || null,
+        // Nome da faixa de preço, não um campo do formulário. A função em produção
+        // exige esse nome para aceitar a inscrição e gravar o Pix. Camiseta não é enviada.
+        p_kit_option: fee.optionName,
         p_staying_on_site: params.stayingOnSite || false,
-        p_payment_amount: params.paymentAmount,
+        p_payment_amount: fee.amount,
         p_notes: params.notes || null,
         p_children: params.children || []
     })
@@ -50,7 +95,23 @@ export async function createEventRegistration(params: SubmitRegistrationParams) 
             phone: params.participantData.phone
         },
         registration: { id: data.registration_id },
-        payment: { id: data.payment_id, amount: data.amount ?? params.paymentAmount, status: 'Pendente' }
+        payment: { id: data.payment_id, amount: data.amount ?? fee.amount, status: 'Pendente' }
+    }
+}
+
+/** Grava is_married se a coluna já existir. Antes da migração, o erro é ignorado:
+ *  casado(a) continua deduzido do nome do esposo(a) nas observações. */
+export async function saveRegistrationMarriedFlag(registrationId: string, isMarried: boolean): Promise<void> {
+    const { error } = await supabase
+        .from('registrations')
+        .update({ is_married: isMarried })
+        .eq('id', registrationId)
+
+    if (error) {
+        console.warn(
+            'Não foi possível gravar is_married (coluna ausente ou sem permissão). O estado segue nas observações, pelo nome do esposo(a).',
+            error.message
+        )
     }
 }
 
@@ -122,9 +183,10 @@ export async function fetchAllDetailedRegistrations(eventSlug?: string): Promise
             return {
                 id: reg.id,
                 created_at: reg.created_at,
-                kit_option: reg.kit_option || 'Kit Inscrição',
-                tshirt_size: reg.tshirt_size,
-                tshirt_size_2: reg.tshirt_size_2,
+                kit_option: reg.kit_option ?? null,
+                tshirt_size: reg.tshirt_size ?? null,
+                tshirt_size_2: reg.tshirt_size_2 ?? null,
+                is_married: typeof reg.is_married === 'boolean' ? reg.is_married : null,
                 staying_on_site: reg.staying_on_site || false,
                 assigned_angel: reg.assigned_angel,
                 status: reg.status,

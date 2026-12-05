@@ -105,7 +105,7 @@ export async function fetchParticipantHistory(participantId: string): Promise<Pa
             eventName: item.event?.name || 'Retiro',
             eventYear: item.event?.year || 0,
             eventStatus: item.event?.status || 'completed',
-            kitOption: item.kit_option || 'Kit Inscrição',
+            kitOption: item.kit_option || 'Sem kit',
             tshirtSize: item.tshirt_size,
             tshirtSize2: item.tshirt_size_2,
             registrationStatus: item.status,

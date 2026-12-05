@@ -307,7 +307,7 @@ const RegistrationAdmin = () => {
                 name: r.event.name || r.event.slug,
                 slug: r.event.slug,
                 year: r.event.year,
-                kitOption: r.kit_option
+                kitOption: r.kit_option || ''
             }))
 
             leads.push({
@@ -421,7 +421,7 @@ const RegistrationAdmin = () => {
             }
 
             // Filtro de Kit
-            const matchesKit = filterKit === 'Todos' || reg.kit_option.includes(filterKit)
+            const matchesKit = filterKit === 'Todos' || (reg.kit_option || '').includes(filterKit)
 
             // Filtro de Camiseta
             const matchesTshirt = filterTshirtSize === 'Todos' ||
@@ -1086,7 +1086,7 @@ const RegistrationAdmin = () => {
             `"${r.participant.parish || ''}"`,
             `"${r.participant.emergency_phone || ''}"`,
             `"${r.participant.address || ''}"`,
-            `"${r.kit_option}"`,
+            `"${r.kit_option || ''}"`,
             `"${r.tshirt_size || ''}"`,
             `"${r.tshirt_size_2 || ''}"`,
             `"${r.staying_on_site ? 'Sim' : 'Não'}"`,
@@ -1884,7 +1884,7 @@ const RegistrationAdmin = () => {
                                                 <td className="py-4 px-3">
                                                     <div className="text-xs">
                                                         <span className="font-semibold text-white block truncate max-w-[170px]">
-                                                            {reg.kit_option.split(' - ')[0]}
+                                                            {(reg.kit_option || 'Sem kit').split(' - ')[0]}
                                                         </span>
                                                         {(reg.tshirt_size || reg.tshirt_size_2) && (
                                                             <span className="text-holi-secondary font-mono text-[11px] flex items-center gap-1 mt-0.5">

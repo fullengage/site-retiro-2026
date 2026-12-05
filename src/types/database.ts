@@ -73,9 +73,10 @@ export interface Registration {
     id: string
     participant_id: string
     event_id: string
-    kit_option: string
+    kit_option: string | null
     tshirt_size?: string | null
     tshirt_size_2?: string | null
+    is_married?: boolean | null
     staying_on_site?: boolean | null
     assigned_angel?: string | null
     status: 'Pendente' | 'Confirmada' | 'Cancelada' | 'Presente'
@@ -100,9 +101,10 @@ export interface Payment {
 export interface RegistrationDetailed {
     id: string
     created_at: string
-    kit_option: string
+    kit_option: string | null
     tshirt_size?: string | null
     tshirt_size_2?: string | null
+    is_married?: boolean | null
     staying_on_site?: boolean | null
     assigned_angel?: string | null
     status: 'Pendente' | 'Confirmada' | 'Cancelada' | 'Presente'

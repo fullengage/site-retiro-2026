@@ -3,16 +3,15 @@ import { useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
     User, Mail, Calendar, Phone, MapPin,
-    Home, CheckCircle, Package, Shirt,
+    Home, CheckCircle,
     ArrowRight, Loader2, Sparkles, CreditCard, Upload, FileCheck,
     Copy, Check, AlertCircle, RefreshCw, HeartHandshake, Search, History, Baby, Plus, Trash2
 } from 'lucide-react'
 import { fetchActiveEvent, fetchEventBySlug } from '../services/eventService'
-import { searchParticipantsByName, findParticipantByIdentifier, fetchParticipantHistory, ParticipantSearchResult } from '../services/participantService'
-import { createEventRegistration, uploadReceiptAndLinkPayment } from '../services/registrationService'
+import { searchParticipantsByName, findParticipantByIdentifier, ParticipantSearchResult } from '../services/participantService'
+import { createEventRegistration, resolveRegistrationFee, saveRegistrationMarriedFlag, uploadReceiptAndLinkPayment } from '../services/registrationService'
 import { EventItem, Participant, RegistrationChild } from '../types/database'
 
-const TSHIRT_SIZES = ['P', 'M', 'G', 'GG', 'XG']
 const PARISHES = [
     'Paróquia São José da Santíssima Trindade',
     'Paróquia Santa Clara de Assis',
@@ -45,6 +44,8 @@ const RegistrationPage = () => {
     const [uploadingReceipt, setUploadingReceipt] = useState(false)
     const [receiptUploaded, setReceiptUploaded] = useState(false)
     const [children, setChildren] = useState<RegistrationChild[]>([])
+    const [hasChildren, setHasChildren] = useState(false)
+    const [isMarried, setIsMarried] = useState(false)
     const [spouse, setSpouse] = useState({ name: '', birth_date: '' })
 
     const suggestionsRef = useRef<HTMLDivElement>(null)
@@ -62,9 +63,6 @@ const RegistrationPage = () => {
         emergency_phone: '',
         parish: '',
         staying_on_site: false,
-        kit_option: '',
-        tshirt_size: '',
-        tshirt_size_2: '',
         notes: ''
     })
 
@@ -79,32 +77,13 @@ const RegistrationPage = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
 
-    // Carregar dados do evento ativo (ADONAI 2026) e pré-selecionar kit pelo parâmetro URL ?pacote=
+    // ?evento=slug escolhe o evento; sem parâmetro usa o evento ativo
     useEffect(() => {
         const loadEvent = async () => {
             setLoadingEvent(true)
-            // ?evento=slug escolhe o evento; sem parâmetro usa o evento ativo
             const slugParam = new URLSearchParams(location.search).get('evento')
             const activeEvent = (slugParam && await fetchEventBySlug(slugParam)) || await fetchActiveEvent()
             setEvent(activeEvent)
-            if (activeEvent?.kit_options?.length > 0) {
-                const searchParams = new URLSearchParams(location.search)
-                const pacoteParam = searchParams.get('pacote')?.toLowerCase()
-
-                let matchedKit = activeEvent.kit_options[0]
-                if (pacoteParam) {
-                    if (pacoteParam.includes('com') || pacoteParam.includes('70') || pacoteParam.includes('experience') || pacoteParam.includes('camiseta')) {
-                        matchedKit = activeEvent.kit_options.find(k => k.price === 70) || activeEvent.kit_options[1] || activeEvent.kit_options[0]
-                    } else if (pacoteParam.includes('sem') || pacoteParam.includes('50') || pacoteParam.includes('essencial') || pacoteParam.includes('carnaval')) {
-                        matchedKit = activeEvent.kit_options.find(k => k.price === 50) || activeEvent.kit_options[0]
-                    }
-                }
-
-                setFormData(prev => ({
-                    ...prev,
-                    kit_option: matchedKit.name
-                }))
-            }
             setLoadingEvent(false)
         }
         loadEvent()
@@ -144,6 +123,8 @@ const RegistrationPage = () => {
         setFoundParticipant(null)
         setVerifiedParticipant(null)
         setChildren([])
+        setHasChildren(false)
+        setIsMarried(false)
         setSpouse({ name: '', birth_date: '' })
         setNameSuggestions([])
         setShowSuggestions(false)
@@ -160,9 +141,6 @@ const RegistrationPage = () => {
             emergency_phone: '',
             parish: '',
             staying_on_site: false,
-            kit_option: event?.kit_options?.[0]?.name || '',
-            tshirt_size: '',
-            tshirt_size_2: '',
             notes: ''
         })
         setError(null)
@@ -174,18 +152,6 @@ const RegistrationPage = () => {
         setFoundParticipant(result)
         setVerifiedParticipant(result)
         setShowSuggestions(false)
-
-        let previousTshirt = ''
-        try {
-            if (p.id) {
-                const history = await fetchParticipantHistory(p.id)
-                if (history && history.length > 0 && history[0].tshirtSize) {
-                    previousTshirt = history[0].tshirtSize
-                }
-            }
-        } catch (e) {
-            console.error('Erro ao buscar tamanho de camiseta anterior:', e)
-        }
 
         setFormData(prev => ({
             ...prev,
@@ -199,8 +165,7 @@ const RegistrationPage = () => {
             address: p.address || prev.address,
             city: p.city || prev.city,
             parish: p.parish || prev.parish,
-            emergency_phone: p.emergency_phone || prev.emergency_phone,
-            tshirt_size: previousTshirt || prev.tshirt_size
+            emergency_phone: p.emergency_phone || prev.emergency_phone
         }))
     }
 
@@ -232,53 +197,54 @@ const RegistrationPage = () => {
         }
     }
 
-    // Calcula valor do pagamento com base no kit selecionado
-    const selectedKit = event?.kit_options.find(k => k.name === formData.kit_option) || event?.kit_options[0]
-    const paymentAmount = selectedKit?.price || 50
-    const needsTshirt1 = selectedKit?.includesTshirt || (selectedKit?.tshirtCount && selectedKit.tshirtCount >= 1) || formData.kit_option.includes('Camiseta')
-    const needsTshirt2 = (selectedKit?.tshirtCount && selectedKit.tshirtCount >= 2) || formData.kit_option.includes('2 Camisetas')
-    // ponytail: kit de casal detectado pelo nome ("casal"), dá pra virar flag no kit se surgir outro tipo
-    const isCoupleKit = /casal/i.test(selectedKit?.name || '')
+    // Valor exibido no botão e na tela de Pix. A cobrança real segue a mesma regra no serviço.
+    const paymentAmount = resolveRegistrationFee(event, isMarried).amount
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!event) return
 
-        if (!formData.full_name || !formData.email || !formData.phone) {
-            setError('Por favor, preencha todos os campos obrigatórios (Nome, E-mail e Telefone).')
+        if (!formData.birth_date) {
+            setError('Informe sua data de nascimento.')
             return
         }
 
-        if (isCoupleKit && (!spouse.name.trim() || !spouse.birth_date)) {
-            setError('Inscrição de casal: informe o nome e a data de nascimento do cônjuge.')
+        if (!formData.gender) {
+            setError('Selecione o sexo (Feminino ou Masculino).')
+            return
+        }
+
+        if (!formData.full_name.trim() || !formData.email.trim() || !formData.phone.trim()) {
+            setError('Por favor, preencha todos os campos obrigatórios: Nome completo, E-mail, WhatsApp, Data de nascimento e Sexo.')
+            return
+        }
+
+        if (isMarried && !spouse.name.trim()) {
+            setError('Informe o nome do seu esposo(a).')
             return
         }
 
         const minAge = event.content?.min_age
         if (minAge) {
-            if (!formData.birth_date) {
-                setError('Por favor, informe sua data de nascimento.')
-                return
-            }
             const limit = new Date((event.start_date || new Date().toISOString().slice(0, 10)) + 'T12:00:00')
             limit.setFullYear(limit.getFullYear() - minAge)
             const tooYoung = (d: string) => new Date(d + 'T12:00:00') > limit
-            if (tooYoung(formData.birth_date) || (isCoupleKit && tooYoung(spouse.birth_date))) {
+            if (tooYoung(formData.birth_date) || (isMarried && spouse.birth_date && tooYoung(spouse.birth_date))) {
                 setError(`A inscrição é para maiores de ${minAge} anos. Crianças entram como filhos na inscrição do responsável.`)
                 return
             }
         }
 
-        const coupleNote = isCoupleKit
-            ? `Casal — cônjuge: ${spouse.name.trim()} (nasc. ${spouse.birth_date.split('-').reverse().join('/')})`
+        const spouseBirthLabel = spouse.birth_date
+            ? ` (nasc. ${spouse.birth_date.split('-').reverse().join('/')})`
+            : ''
+        const coupleNote = isMarried
+            ? `Casal — cônjuge: ${spouse.name.trim()}${spouseBirthLabel}`
             : ''
 
-        const validChildren = children.filter(c => c.name.trim()).map(c => ({ name: c.name.trim(), age: Number(c.age) || 0 }))
-
-        if (needsTshirt1 && !formData.tshirt_size) {
-            setError('Por favor, selecione o tamanho da camiseta.')
-            return
-        }
+        const validChildren = hasChildren
+            ? children.filter(c => c.name.trim()).map(c => ({ name: c.name.trim(), age: Number(c.age) || 0 }))
+            : []
 
         setLoading(true)
         setError(null)
@@ -299,14 +265,14 @@ const RegistrationPage = () => {
                     emergency_phone: formData.emergency_phone
                 },
                 eventId: event.id,
-                kitOption: formData.kit_option || selectedKit?.name || 'Inscrição',
-                tshirtSize: formData.tshirt_size,
-                tshirtSize2: formData.tshirt_size_2,
+                event,
+                isMarried,
                 stayingOnSite: formData.staying_on_site,
-                paymentAmount,
                 notes: [coupleNote, formData.notes].filter(Boolean).join('\n'),
                 children: validChildren
             })
+
+            await saveRegistrationMarriedFlag(result.registration.id, isMarried)
 
             setCreatedRegistrationId(result.registration.id)
             setCreatedPaymentId(result.payment.id)
@@ -448,14 +414,12 @@ const RegistrationPage = () => {
                                 <span className="text-gray-500 text-xs block uppercase">Favorecido</span>
                                 <span className="text-white font-medium">{event.pix_info.receiver}</span>
                             </div>
-                            <div className="pt-2 border-t border-white/5 flex justify-between items-center">
-                                <div>
-                                    <span className="text-gray-500 text-xs block uppercase">Kit Escolhido</span>
-                                    <span className="text-sm font-semibold text-gray-300">{formData.kit_option}</span>
-                                </div>
+                            <div className="pt-2 border-t border-white/5 flex justify-end">
                                 <div className="text-right">
-                                    <span className="text-gray-500 text-xs block uppercase">Valor Total</span>
-                                    <span className="text-2xl font-black text-holi-secondary">R$ {paymentAmount},00</span>
+                                    <span className="text-gray-500 text-xs block uppercase">Valor da inscrição</span>
+                                    <span className="text-2xl font-black text-holi-secondary">
+                                        R$ {paymentAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -620,8 +584,8 @@ const RegistrationPage = () => {
                                     </div>
                                     <p className="text-xs text-gray-300 leading-relaxed">
                                         {(verifiedParticipant || foundParticipant)!.pastRetreats.length > 0
-                                            ? <>Encontramos seu cadastro de retiros anteriores! Seus dados foram preenchidos automaticamente com <strong>1 clique</strong>. Confira as informações, escolha seu kit e confirme sua vaga abaixo.</>
-                                            : <>Seus dados cadastrais foram recuperados com sucesso com <strong>1 clique</strong>! Escolha seu kit e confirme sua inscrição abaixo.</>
+                                            ? <>Encontramos seu cadastro de retiros anteriores! Seus dados foram preenchidos automaticamente com <strong>1 clique</strong>. Confira as informações e confirme sua vaga abaixo.</>
+                                            : <>Seus dados cadastrais foram recuperados com sucesso com <strong>1 clique</strong>! Confira e confirme sua inscrição abaixo.</>
                                         }
                                     </p>
                                 </div>
@@ -753,16 +717,22 @@ const RegistrationPage = () => {
 
                                 {/* Data de Nascimento */}
                                 <div>
-                                    <label className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
-                                        Data de Nascimento
+                                    <label htmlFor="birth_date" className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
+                                        Data de Nascimento *
                                     </label>
                                     <div className="relative">
                                         <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                         <input
+                                            id="birth_date"
                                             type="date"
                                             name="birth_date"
+                                            required
                                             value={formData.birth_date}
-                                            onChange={handleChange}
+                                            onInvalid={(e) => e.currentTarget.setCustomValidity('Informe sua data de nascimento.')}
+                                            onChange={(e) => {
+                                                e.currentTarget.setCustomValidity('')
+                                                handleChange(e)
+                                            }}
                                             className="w-full pl-10 pr-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-primary focus:ring-1 focus:ring-holi-primary text-sm transition-all"
                                         />
                                     </div>
@@ -771,11 +741,12 @@ const RegistrationPage = () => {
                                 {/* Sexo / Gênero (Pill buttons interativos como na imagem) */}
                                 <div>
                                     <label className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
-                                        Sexo
+                                        Sexo *
                                     </label>
-                                    <div className="grid grid-cols-2 gap-3">
+                                    <div className="grid grid-cols-2 gap-3" role="group" aria-label="Sexo">
                                         <button
                                             type="button"
+                                            aria-pressed={formData.gender === 'Feminino'}
                                             onClick={() => setFormData(prev => ({ ...prev, gender: 'Feminino' }))}
                                             className={`py-3 px-4 rounded-2xl text-sm font-bold border transition-all ${
                                                 formData.gender === 'Feminino'
@@ -787,6 +758,7 @@ const RegistrationPage = () => {
                                         </button>
                                         <button
                                             type="button"
+                                            aria-pressed={formData.gender === 'Masculino'}
                                             onClick={() => setFormData(prev => ({ ...prev, gender: 'Masculino' }))}
                                             className={`py-3 px-4 rounded-2xl text-sm font-bold border transition-all ${
                                                 formData.gender === 'Masculino'
@@ -893,124 +865,68 @@ const RegistrationPage = () => {
                             </div>
                         </div>
 
-                        {/* SEÇÃO 3: ESCOLHA DO KIT / INGRESSO */}
+                        {event?.content?.registration_notice && (
+                            <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center gap-3 text-xs text-amber-200">
+                                <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+                                <div>{event.content.registration_notice}</div>
+                            </div>
+                        )}
+
                         <div className="pt-4 border-t border-white/10">
                             <h3 className="text-xs font-black uppercase tracking-widest text-holi-accent mb-3 flex items-center gap-2">
-                                <Package size={16} /> Opções de Inscrição & Kit ({event?.name})
+                                <HeartHandshake size={16} /> É casado(a)?
                             </h3>
-
-                            {/* Aviso do evento (editável em /admin/eventos) */}
-                            {event?.content?.registration_notice && (
-                                <div className="mb-4 p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center gap-3 text-xs text-amber-200">
-                                    <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
-                                    <div>{event.content.registration_notice}</div>
-                                </div>
-                            )}
-
-                            <div className="space-y-3">
-                                {event?.kit_options.map(kit => (
-                                    <label
-                                        key={kit.id}
-                                        className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
-                                            formData.kit_option === kit.name
-                                                ? 'bg-holi-primary/10 border-holi-primary shadow-lg shadow-holi-primary/10'
-                                                : 'bg-black/30 border-white/10 hover:border-white/20'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <input
-                                                type="radio"
-                                                name="kit_option"
-                                                value={kit.name}
-                                                checked={formData.kit_option === kit.name}
-                                                onChange={handleChange}
-                                                className="text-holi-primary focus:ring-holi-primary"
-                                            />
-                                            <div>
-                                                <span className="text-white font-bold block text-sm">{kit.name}</span>
-                                                {kit.includesTshirt && (
-                                                    <span className="text-xs text-gray-400 flex items-center gap-1 mt-1">
-                                                        <Shirt size={12} className="text-holi-secondary" />
-                                                        Inclui {kit.tshirtCount || 1} camiseta oficial do retiro
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
-                                        <span className="text-lg font-black text-holi-secondary">
-                                            R$ {kit.price},00
-                                        </span>
-                                    </label>
-                                ))}
+                            <p className="text-xs text-gray-400 mb-4">
+                                Padrão: Não. Se marcar Sim, o nome do esposo(a) passa a ser obrigatório.
+                            </p>
+                            <div className="grid grid-cols-2 gap-3" role="group" aria-label="É casado(a)?">
+                                <button
+                                    type="button"
+                                    aria-pressed={!isMarried}
+                                    onClick={() => setIsMarried(false)}
+                                    className={`py-3 px-4 rounded-2xl text-sm font-bold border transition-all ${
+                                        !isMarried
+                                            ? 'bg-gradient-to-r from-holi-primary to-purple-600 text-white border-holi-primary shadow-lg shadow-holi-primary/20'
+                                            : 'bg-[#0d0714] text-white border-white/10 hover:border-white/20'
+                                    }`}
+                                >
+                                    Não
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-pressed={isMarried}
+                                    onClick={() => setIsMarried(true)}
+                                    className={`py-3 px-4 rounded-2xl text-sm font-bold border transition-all ${
+                                        isMarried
+                                            ? 'bg-gradient-to-r from-holi-secondary to-blue-600 text-white border-holi-secondary shadow-lg shadow-holi-secondary/20'
+                                            : 'bg-[#0d0714] text-white border-white/10 hover:border-white/20'
+                                    }`}
+                                >
+                                    Sim
+                                </button>
                             </div>
 
-                            {/* Tamanhos de Camiseta */}
-                            {needsTshirt1 && (
-                                <div className="mt-4 p-4 bg-black/40 border border-white/10 rounded-2xl">
-                                    <label className="block text-xs uppercase tracking-wider text-gray-300 font-bold mb-2 flex items-center gap-2">
-                                        <Shirt size={14} className="text-holi-primary" />
-                                        Tamanho da Camiseta {needsTshirt2 ? '01' : ''} *
-                                    </label>
-                                    <div className="flex flex-wrap gap-2">
-                                        {TSHIRT_SIZES.map(size => (
-                                            <button
-                                                key={size}
-                                                type="button"
-                                                onClick={() => setFormData(prev => ({ ...prev, tshirt_size: size }))}
-                                                className={`px-4 py-2 rounded-xl text-sm font-bold border transition-all ${
-                                                    formData.tshirt_size === size
-                                                        ? 'bg-holi-primary text-white border-holi-primary shadow-md shadow-holi-primary/30'
-                                                        : 'bg-black/40 text-gray-300 border-white/10 hover:border-white/30'
-                                                }`}
-                                            >
-                                                {size}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {needsTshirt2 && (
-                                <div className="mt-4 p-4 bg-black/40 border border-white/10 rounded-2xl">
-                                    <label className="block text-xs uppercase tracking-wider text-gray-300 font-bold mb-2 flex items-center gap-2">
-                                        <Shirt size={14} className="text-holi-secondary" />
-                                        Tamanho da Camiseta 02 *
-                                    </label>
-                                    <div className="flex flex-wrap gap-2">
-                                        {TSHIRT_SIZES.map(size => (
-                                            <button
-                                                key={size}
-                                                type="button"
-                                                onClick={() => setFormData(prev => ({ ...prev, tshirt_size_2: size }))}
-                                                className={`px-4 py-2 rounded-xl text-sm font-bold border transition-all ${
-                                                    formData.tshirt_size_2 === size
-                                                        ? 'bg-holi-secondary text-white border-holi-secondary shadow-md shadow-holi-secondary/30'
-                                                        : 'bg-black/40 text-gray-300 border-white/10 hover:border-white/30'
-                                                }`}
-                                            >
-                                                {size}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Cônjuge (kit de casal) */}
-                            {isCoupleKit && (
+                            {isMarried && (
                                 <div className="mt-4 p-4 bg-black/40 border border-white/10 rounded-2xl grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
                                         <label htmlFor="spouse_name" className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
-                                            Nome do cônjuge *
+                                            Nome do esposo(a) *
                                         </label>
                                         <input
                                             id="spouse_name"
+                                            required
                                             value={spouse.name}
-                                            onChange={e => setSpouse(prev => ({ ...prev, name: e.target.value }))}
+                                            onInvalid={(e) => e.currentTarget.setCustomValidity('Informe o nome do seu esposo(a).')}
+                                            onChange={e => {
+                                                e.currentTarget.setCustomValidity('')
+                                                setSpouse(prev => ({ ...prev, name: e.target.value }))
+                                            }}
                                             className="w-full px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-primary text-sm"
                                         />
                                     </div>
                                     <div>
                                         <label htmlFor="spouse_birth" className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
-                                            Nascimento do cônjuge *
+                                            Nascimento do esposo(a)
                                         </label>
                                         <input
                                             id="spouse_birth"
@@ -1019,13 +935,14 @@ const RegistrationPage = () => {
                                             onChange={e => setSpouse(prev => ({ ...prev, birth_date: e.target.value }))}
                                             className="w-full px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white focus:outline-none focus:border-holi-primary text-sm"
                                         />
+                                        <p className="text-[11px] text-gray-500 mt-1.5">Opcional</p>
                                     </div>
                                 </div>
                             )}
+                        </div>
 
-                            {/* Pernoite / Acomodação */}
-                            {event?.content?.overnight !== false && (
-                            <div className="mt-4">
+                        {event?.content?.overnight !== false && (
+                            <div className="pt-4 border-t border-white/10">
                                 <label className="flex items-start gap-3 p-4 bg-black/30 border border-white/10 rounded-2xl cursor-pointer hover:border-white/20 transition-colors">
                                     <input
                                         type="checkbox"
@@ -1044,10 +961,8 @@ const RegistrationPage = () => {
                                     </div>
                                 </label>
                             </div>
-                            )}
-                        </div>
+                        )}
 
-                        {/* FILHOS / ÁREA KIDS */}
                         {event?.content?.kids_area?.enabled && (
                             <div className="pt-4 border-t border-white/10">
                                 <h3 className="text-xs font-black uppercase tracking-widest text-holi-accent mb-2 flex items-center gap-2">
@@ -1056,44 +971,75 @@ const RegistrationPage = () => {
                                 <p className="text-xs text-gray-400 mb-4">
                                     {event.content.kids_area.description || 'Vai levar seus filhos? Cadastre-os aqui.'}
                                 </p>
-                                <div className="space-y-3">
-                                    {children.map((child, i) => (
-                                        <div key={i} className="flex gap-3">
-                                            <input
-                                                aria-label={`Nome do filho ${i + 1}`}
-                                                placeholder="Nome da criança"
-                                                value={child.name}
-                                                onChange={e => setChildren(prev => prev.map((c, j) => j === i ? { ...c, name: e.target.value } : c))}
-                                                className="flex-1 min-w-0 px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-primary text-sm"
-                                            />
-                                            <input
-                                                aria-label={`Idade do filho ${i + 1}`}
-                                                type="number"
-                                                min={0}
-                                                max={17}
-                                                placeholder="Idade"
-                                                value={child.age || ''}
-                                                onChange={e => setChildren(prev => prev.map((c, j) => j === i ? { ...c, age: Number(e.target.value) } : c))}
-                                                className="w-24 px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-primary text-sm"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setChildren(prev => prev.filter((_, j) => j !== i))}
-                                                className="p-3 text-gray-400 hover:text-red-400"
-                                                aria-label="Remover criança"
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
-                                        </div>
-                                    ))}
+                                <p className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
+                                    Tem filhos que vão ao retiro?
+                                </p>
+                                <div className="grid grid-cols-2 gap-3 mb-4" role="group" aria-label="Tem filhos que vão ao retiro?">
                                     <button
                                         type="button"
-                                        onClick={() => setChildren(prev => [...prev, { name: '', age: 0 }])}
-                                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm font-bold text-white"
+                                        aria-pressed={!hasChildren}
+                                        onClick={() => setHasChildren(false)}
+                                        className={`py-3 px-4 rounded-2xl text-sm font-bold border transition-all ${
+                                            !hasChildren
+                                                ? 'bg-gradient-to-r from-holi-primary to-purple-600 text-white border-holi-primary shadow-lg shadow-holi-primary/20'
+                                                : 'bg-[#0d0714] text-white border-white/10 hover:border-white/20'
+                                        }`}
                                     >
-                                        <Plus size={14} /> Adicionar filho
+                                        Não
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-pressed={hasChildren}
+                                        onClick={() => setHasChildren(true)}
+                                        className={`py-3 px-4 rounded-2xl text-sm font-bold border transition-all ${
+                                            hasChildren
+                                                ? 'bg-gradient-to-r from-holi-secondary to-blue-600 text-white border-holi-secondary shadow-lg shadow-holi-secondary/20'
+                                                : 'bg-[#0d0714] text-white border-white/10 hover:border-white/20'
+                                        }`}
+                                    >
+                                        Sim
                                     </button>
                                 </div>
+                                {hasChildren && (
+                                    <div className="space-y-3">
+                                        {children.map((child, i) => (
+                                            <div key={i} className="flex gap-3">
+                                                <input
+                                                    aria-label={`Nome do filho ${i + 1}`}
+                                                    placeholder="Nome da criança"
+                                                    value={child.name}
+                                                    onChange={e => setChildren(prev => prev.map((c, j) => j === i ? { ...c, name: e.target.value } : c))}
+                                                    className="flex-1 min-w-0 px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-primary text-sm"
+                                                />
+                                                <input
+                                                    aria-label={`Idade do filho ${i + 1}`}
+                                                    type="number"
+                                                    min={0}
+                                                    max={17}
+                                                    placeholder="Idade"
+                                                    value={child.age || ''}
+                                                    onChange={e => setChildren(prev => prev.map((c, j) => j === i ? { ...c, age: Number(e.target.value) } : c))}
+                                                    className="w-24 px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-primary text-sm"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setChildren(prev => prev.filter((_, j) => j !== i))}
+                                                    className="p-3 text-gray-400 hover:text-red-400"
+                                                    aria-label="Remover criança"
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        <button
+                                            type="button"
+                                            onClick={() => setChildren(prev => [...prev, { name: '', age: 0 }])}
+                                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm font-bold text-white"
+                                        >
+                                            <Plus size={14} /> Adicionar filho
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -1110,7 +1056,7 @@ const RegistrationPage = () => {
                                     </>
                                 ) : (
                                     <>
-                                        <span>Garantir Vaga no {event?.name} — R$ {paymentAmount},00</span>
+                                        <span>Garantir Vaga no {event?.name} — R$ {paymentAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                         <ArrowRight size={20} />
                                     </>
                                 )}
