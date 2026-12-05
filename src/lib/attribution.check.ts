@@ -7,6 +7,7 @@ import {
     comoConheceuValido,
     formatarNotaAtribuicao,
     linkInscricaoCampanha,
+    persistirAtribuicao,
     rotuloOrigem,
 } from './attribution'
 
@@ -57,5 +58,58 @@ assert.equal(rotuloOrigem(null), '—')
 
 const sujo = atribuicaoDaUrl('?utm_source=' + encodeURIComponent('ig<script>'))
 assert.equal(sujo.utmSource?.includes('<'), false)
+
+const memoria = new Map<string, string>()
+Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+        getItem: (chave: string) => memoria.get(chave) ?? null,
+        setItem: (chave: string, valor: string) => { memoria.set(chave, valor) },
+        removeItem: (chave: string) => { memoria.delete(chave) },
+        clear: () => { memoria.clear() },
+    },
+})
+
+const anuncio = persistirAtribuicao(
+    '?utm_source=facebook&utm_medium=paid&utm_campaign=dna-2026&fbclid=AbC123',
+    { origem: 'anuncio-meta' },
+)
+assert.equal(anuncio.origem, 'anuncio-meta')
+assert.equal(anuncio.utmSource, 'facebook')
+assert.equal(anuncio.utmCampaign, 'dna-2026')
+assert.equal(anuncio.fbclid, 'AbC123')
+
+const mesmaNavegacao = persistirAtribuicao('')
+assert.equal(mesmaNavegacao.utmSource, 'facebook')
+assert.equal(mesmaNavegacao.fbclid, 'AbC123')
+
+const mesmaOrigem = persistirAtribuicao('?origem=anuncio-meta')
+assert.equal(mesmaOrigem.utmCampaign, 'dna-2026')
+assert.equal(mesmaOrigem.fbclid, 'AbC123')
+
+const panfleto = persistirAtribuicao('?origem=panfleto')
+assert.equal(panfleto.origem, 'panfleto')
+assert.equal(panfleto.utmSource, null)
+assert.equal(panfleto.utmMedium, null)
+assert.equal(panfleto.utmCampaign, null)
+assert.equal(panfleto.fbclid, null)
+
+const novaCampanha = persistirAtribuicao('?utm_campaign=outra', { origem: 'anuncio-meta' })
+assert.equal(novaCampanha.origem, 'anuncio-meta')
+assert.equal(novaCampanha.utmCampaign, 'outra')
+assert.equal(novaCampanha.utmSource, null)
+assert.equal(novaCampanha.fbclid, null)
+
+const mesmoClique = persistirAtribuicao('?utm_medium=cpc')
+assert.equal(mesmoClique.utmCampaign, 'outra')
+assert.equal(mesmoClique.utmMedium, 'cpc')
+assert.equal(mesmoClique.origem, 'anuncio-meta')
+
+const novaFonte = persistirAtribuicao('?utm_source=ig&fbclid=NEW')
+assert.equal(novaFonte.utmSource, 'ig')
+assert.equal(novaFonte.fbclid, 'NEW')
+assert.equal(novaFonte.utmMedium, null)
+assert.equal(novaFonte.utmCampaign, null)
+assert.equal(novaFonte.origem, null)
 
 console.log('ok')

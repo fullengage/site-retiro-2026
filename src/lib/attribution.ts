@@ -68,6 +68,14 @@ function mesclar(base: Atribuicao, vindo: Partial<Atribuicao>): Atribuicao {
     }
 }
 
+// Origem, utm_source ou campanha explícitos e diferentes trocam o clique.
+// Nesse caso o campo que a URL nova não trouxe não pode herdar o anúncio anterior.
+const CAMPOS_FLUXO = ['origem', 'utmSource', 'utmCampaign'] as const
+
+function fluxoSubstituido(anterior: Atribuicao, vindo: Atribuicao): boolean {
+    return CAMPOS_FLUXO.some(campo => vindo[campo] != null && vindo[campo] !== anterior[campo])
+}
+
 export function lerAtribuicao(): Atribuicao {
     if (typeof sessionStorage === 'undefined') return atribuicaoVazia()
     try {
@@ -87,10 +95,21 @@ export function lerAtribuicao(): Atribuicao {
     }
 }
 
-// URL preenchida ganha da sessão. Campo vazio na URL não apaga o que já estava guardado.
+// No mesmo clique, campo vazio na URL não apaga o que já estava guardado.
+// Origem, fonte ou campanha novas substituem o fluxo e zeram UTMs e fbclid omitidos.
 export function persistirAtribuicao(search: string, extras?: Partial<Atribuicao>): Atribuicao {
     const vindo = mesclar(atribuicaoDaUrl(search), extras || {})
-    const mesclada = mesclar(lerAtribuicao(), vindo)
+    const anterior = lerAtribuicao()
+    const mesclada = fluxoSubstituido(anterior, vindo)
+        ? {
+            origem: vindo.origem,
+            utmSource: vindo.utmSource,
+            utmMedium: vindo.utmMedium,
+            utmCampaign: vindo.utmCampaign,
+            fbclid: vindo.fbclid,
+            comoConheceu: vindo.comoConheceu ?? anterior.comoConheceu,
+        }
+        : mesclar(anterior, vindo)
     try {
         sessionStorage.setItem(CHAVE_ATRIBUICAO, JSON.stringify(mesclada))
     } catch {
