@@ -5,7 +5,25 @@
     "buildCommand": "npx vite build",
     "outputDirectory": "dist",
     "framework": "vite",
+    "headers": [
+        {
+            "source": "/dna",
+            "headers": [
+                { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+            ]
+        },
+        {
+            "source": "/dna.html",
+            "headers": [
+                { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+            ]
+        }
+    ],
     "rewrites": [
+        {
+            "source": "/dna",
+            "destination": "/dna.html"
+        },
         {
             "source": "/(.*)",
             "destination": "/index.html"

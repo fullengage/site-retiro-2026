@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { Participant, RegistrationChild, RegistrationDetailed } from '../types/database'
+import { Atribuicao, formatarNotaAtribuicao } from '../lib/attribution'
 
 export interface SubmitRegistrationParams {
     participantData: Partial<Participant>
@@ -11,22 +12,31 @@ export interface SubmitRegistrationParams {
     paymentAmount: number
     notes?: string
     children?: RegistrationChild[]
+    atribuicao?: Atribuicao
+}
+
+function assinaturaAntiga(error: { code?: string; message?: string; details?: string } | null): boolean {
+    if (!error) return false
+    const texto = `${error.code || ''} ${error.message || ''} ${error.details || ''}`
+    return /PGRST202/i.test(texto) || /could not find the function/i.test(texto) || /schema cache/i.test(texto)
 }
 
 export async function createEventRegistration(params: SubmitRegistrationParams) {
-    const { data, error } = await supabase.rpc('submit_event_registration', {
-        p_participant: {
-            full_name: params.participantData.full_name?.trim(),
-            email: params.participantData.email?.trim().toLowerCase() || null,
-            phone: params.participantData.phone?.trim() || null,
-            cpf: params.participantData.cpf?.trim() || null,
-            birth_date: params.participantData.birth_date || null,
-            gender: params.participantData.gender || null,
-            address: params.participantData.address || null,
-            city: params.participantData.city || null,
-            parish: params.participantData.parish || null,
-            emergency_phone: params.participantData.emergency_phone || null
-        },
+    const participante = {
+        full_name: params.participantData.full_name?.trim(),
+        email: params.participantData.email?.trim().toLowerCase() || null,
+        phone: params.participantData.phone?.trim() || null,
+        cpf: params.participantData.cpf?.trim() || null,
+        birth_date: params.participantData.birth_date || null,
+        gender: params.participantData.gender || null,
+        address: params.participantData.address || null,
+        city: params.participantData.city || null,
+        parish: params.participantData.parish || null,
+        emergency_phone: params.participantData.emergency_phone || null
+    }
+    const atribuicao = params.atribuicao
+    const base = {
+        p_participant: participante,
         p_event_id: params.eventId,
         p_kit_option: params.kitOption,
         p_tshirt_size: params.tshirtSize || null,
@@ -35,7 +45,28 @@ export async function createEventRegistration(params: SubmitRegistrationParams) 
         p_payment_amount: params.paymentAmount,
         p_notes: params.notes || null,
         p_children: params.children || []
+    }
+
+    let { data, error } = await supabase.rpc('submit_event_registration', {
+        ...base,
+        p_origem: atribuicao?.origem || null,
+        p_utm_source: atribuicao?.utmSource || null,
+        p_utm_medium: atribuicao?.utmMedium || null,
+        p_utm_campaign: atribuicao?.utmCampaign || null,
+        p_fbclid: atribuicao?.fbclid || null,
+        p_como_conheceu: atribuicao?.comoConheceu || null
     })
+
+    // Banco ainda sem a migração: repete a chamada antiga e deixa a origem nas observações.
+    if (error && assinaturaAntiga(error)) {
+        const nota = [params.notes, atribuicao ? formatarNotaAtribuicao(atribuicao) : null].filter(Boolean).join('\n')
+        const tentativa = await supabase.rpc('submit_event_registration', {
+            ...base,
+            p_notes: nota || null
+        })
+        data = tentativa.data
+        error = tentativa.error
+    }
 
     if (error) {
         console.error('Erro ao criar inscrição:', error)
@@ -129,6 +160,13 @@ export async function fetchAllDetailedRegistrations(eventSlug?: string): Promise
                 assigned_angel: reg.assigned_angel,
                 status: reg.status,
                 notes: reg.notes,
+                children: Array.isArray(reg.children) ? reg.children : [],
+                origem: reg.origem || null,
+                utm_source: reg.utm_source || null,
+                utm_medium: reg.utm_medium || null,
+                utm_campaign: reg.utm_campaign || null,
+                fbclid: reg.fbclid || null,
+                como_conheceu: reg.como_conheceu || null,
                 participant: rawParticipant ? {
                     id: rawParticipant.id || '',
                     full_name: rawParticipant.full_name || rawParticipant.name || 'Participante',

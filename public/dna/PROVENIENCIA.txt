@@ -1,0 +1,6 @@
+Arte da campanha Retiro DNA 2026 (conceito B), enviada pela equipe. Não foi gerada neste repositório.
+
+- retiro-dna-b-feed.webp — recorte do feed 1080×1350, cortado acima do botão desenhado (a página coloca um botão de verdade no lugar).
+- retiro-dna-b-story.webp — recorte do story 1080×1920, mesmo critério, usado no celular.
+- retiro-dna-b-og.webp — arte completa do feed, para a prévia do link (og:image).
+- logo-comunidade.webp — logo do site (upload logo-site.png): fundo preto removido e a marca recolorida no marinho do cartaz (#101F46).

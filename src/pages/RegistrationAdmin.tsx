@@ -22,6 +22,7 @@ import {
 import { fetchParticipantHistory } from '../services/participantService'
 import { supabase } from '../lib/supabase'
 import { EventItem, RegistrationDetailed, ParticipantHistoryItem, Participant } from '../types/database'
+import { atribuicaoDoRegistro, OPCOES_COMO_CONHECEU, rotuloOrigem } from '../lib/attribution'
 
 export interface RegistrationWithCRM extends RegistrationDetailed {
     isFirstTime: boolean
@@ -67,6 +68,8 @@ const RegistrationAdmin = () => {
     const [filterKit, setFilterKit] = useState('Todos')
     const [filterTshirtSize, setFilterTshirtSize] = useState('Todos')
     const [filterCity, setFilterCity] = useState('Todos')
+    const [filterOrigem, setFilterOrigem] = useState('Todos')
+    const [filterComoConheceu, setFilterComoConheceu] = useState('Todos')
 
     // Filtros de Data e Ordenação
     const [datePreset, setDatePreset] = useState<DatePreset>('all')
@@ -381,6 +384,7 @@ const RegistrationAdmin = () => {
             const participantCity = normalizeText(reg.participant?.city || '')
             const participantParish = normalizeText(reg.participant?.parish || '')
             const assignedAngel = normalizeText(reg.assigned_angel || '')
+            const origemInfo = atribuicaoDoRegistro(reg)
 
             // Match por telefone considerando diferentes formatos (DDD, 55, sem formatação)
             const matchesPhone = searchDigits.length >= 3 && (
@@ -398,7 +402,10 @@ const RegistrationAdmin = () => {
                 matchesPhone ||
                 participantCity.includes(lowerSearch) ||
                 participantParish.includes(lowerSearch) ||
-                assignedAngel.includes(lowerSearch)
+                assignedAngel.includes(lowerSearch) ||
+                normalizeText(origemInfo.origem || '').includes(lowerSearch) ||
+                normalizeText(rotuloOrigem(origemInfo.origem)).includes(lowerSearch) ||
+                normalizeText(origemInfo.comoConheceu || '').includes(lowerSearch)
 
             // Filtro de Status de Pagamento
             const matchesStatus = filterStatus === 'Todos' || (reg.payment?.status || 'Pendente') === filterStatus
@@ -431,6 +438,15 @@ const RegistrationAdmin = () => {
             // Filtro de Cidade
             const matchesCity = filterCity === 'Todos' || reg.participant?.city?.trim() === filterCity
 
+            const matchesOrigem = filterOrigem === 'Todos'
+                || (filterOrigem === 'anuncio-meta' && origemInfo.origem === 'anuncio-meta')
+                || (filterOrigem === 'sem' && !origemInfo.origem)
+                || (filterOrigem === 'outra' && !!origemInfo.origem && origemInfo.origem !== 'anuncio-meta')
+
+            const matchesComo = filterComoConheceu === 'Todos'
+                || (filterComoConheceu === 'nao' && !origemInfo.comoConheceu)
+                || origemInfo.comoConheceu === filterComoConheceu
+
             // Filtro de Data de Inscrição
             let matchesDate = true
             if (startDate || endDate) {
@@ -445,7 +461,7 @@ const RegistrationAdmin = () => {
                 }
             }
 
-            return matchesSearch && matchesStatus && matchesAngel && matchesCrm && matchesKit && matchesTshirt && matchesCity && matchesDate
+            return matchesSearch && matchesStatus && matchesAngel && matchesCrm && matchesKit && matchesTshirt && matchesCity && matchesDate && matchesOrigem && matchesComo
         }).sort((a, b) => {
             if (sortBy === 'created_desc') {
                 return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
@@ -470,6 +486,8 @@ const RegistrationAdmin = () => {
         filterKit,
         filterTshirtSize,
         filterCity,
+        filterOrigem,
+        filterComoConheceu,
         startDate,
         endDate,
         sortBy
@@ -1065,6 +1083,12 @@ const RegistrationAdmin = () => {
             'Pernoite',
             'Filhos',
             'Observações',
+            'Origem',
+            'Como conheceu',
+            'UTM Source',
+            'UTM Medium',
+            'UTM Campaign',
+            'fbclid',
             'Status Pagamento',
             'Valor (R$)',
             'Anjo Responsável',
@@ -1092,6 +1116,12 @@ const RegistrationAdmin = () => {
             `"${r.staying_on_site ? 'Sim' : 'Não'}"`,
             `"${(r.children || []).map(c => `${c.name} (${c.age})`).join('; ')}"`,
             `"${(r.notes || '').replace(/"/g, "'").replace(/\n/g, ' | ')}"`,
+            `"${atribuicaoDoRegistro(r).origem || ''}"`,
+            `"${atribuicaoDoRegistro(r).comoConheceu || ''}"`,
+            `"${atribuicaoDoRegistro(r).utmSource || ''}"`,
+            `"${atribuicaoDoRegistro(r).utmMedium || ''}"`,
+            `"${atribuicaoDoRegistro(r).utmCampaign || ''}"`,
+            `"${atribuicaoDoRegistro(r).fbclid || ''}"`,
             `"${r.payment?.status || 'Pendente'}"`,
             `"${r.payment?.amount || 0}"`,
             `"${r.assigned_angel || 'Não atribuído'}"`,
@@ -1562,6 +1592,31 @@ const RegistrationAdmin = () => {
                                 <option value="Pendente">Apenas Pendentes</option>
                             </select>
 
+                            <select
+                                value={filterOrigem}
+                                onChange={(e) => setFilterOrigem(e.target.value)}
+                                className="bg-black/40 border border-white/10 text-white rounded-xl px-2.5 py-1 text-xs focus:outline-none focus:border-holi-primary"
+                                aria-label="Filtrar por origem"
+                            >
+                                <option value="Todos">Origem: Todas</option>
+                                <option value="anuncio-meta">Anúncio Meta</option>
+                                <option value="outra">Outra origem</option>
+                                <option value="sem">Sem origem</option>
+                            </select>
+
+                            <select
+                                value={filterComoConheceu}
+                                onChange={(e) => setFilterComoConheceu(e.target.value)}
+                                className="bg-black/40 border border-white/10 text-white rounded-xl px-2.5 py-1 text-xs focus:outline-none focus:border-holi-primary"
+                                aria-label="Filtrar por como conheceu"
+                            >
+                                <option value="Todos">Como conheceu: Todos</option>
+                                {OPCOES_COMO_CONHECEU.map(opcao => (
+                                    <option key={opcao} value={opcao}>{opcao}</option>
+                                ))}
+                                <option value="nao">Não informado</option>
+                            </select>
+
                             {/* Anjo */}
                             <select
                                 value={filterAngel}
@@ -1600,7 +1655,7 @@ const RegistrationAdmin = () => {
                             </select>
 
                             {/* Botão Limpar Filtros se algum estiver ativo */}
-                            {(searchTerm || filterStatus !== 'Todos' || filterAngel !== 'Todos' || filterCrmSegment !== 'all' || filterCity !== 'Todos' || filterTshirtSize !== 'Todos' || startDate || endDate) && (
+                            {(searchTerm || filterStatus !== 'Todos' || filterAngel !== 'Todos' || filterCrmSegment !== 'all' || filterCity !== 'Todos' || filterTshirtSize !== 'Todos' || filterOrigem !== 'Todos' || filterComoConheceu !== 'Todos' || startDate || endDate) && (
                                 <button
                                     onClick={() => {
                                         setSearchTerm('')
@@ -1609,6 +1664,8 @@ const RegistrationAdmin = () => {
                                         setFilterCrmSegment('all')
                                         setFilterCity('Todos')
                                         setFilterTshirtSize('Todos')
+                                        setFilterOrigem('Todos')
+                                        setFilterComoConheceu('Todos')
                                         applyDatePreset('all')
                                     }}
                                     className="px-2.5 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-300 rounded-xl transition-colors flex items-center gap-1 font-bold ml-auto"
@@ -1784,6 +1841,7 @@ const RegistrationAdmin = () => {
                                             <th className="py-4 px-6">Participante & Perfil CRM</th>
                                             <th className="py-4 px-3">Data Inscrição</th>
                                             <th className="py-4 px-3">Retiro</th>
+                                            <th className="py-4 px-3">Origem</th>
                                             <th className="py-4 px-3">WhatsApp / Telefone</th>
                                             <th className="py-4 px-3">Kit / Camiseta</th>
                                             <th className="py-4 px-3">Pagamento</th>
@@ -1846,6 +1904,22 @@ const RegistrationAdmin = () => {
                                                     <span className="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-white/5 border border-white/10 text-gray-300 whitespace-nowrap">
                                                         {reg.event.name ? reg.event.name.replace('Retiro ', '') : selectedEventSlug}
                                                     </span>
+                                                </td>
+
+                                                {/* ORIGEM DO ANÚNCIO E COMO CONHECEU */}
+                                                <td className="py-4 px-3">
+                                                    {(() => {
+                                                        const origemInfo = atribuicaoDoRegistro(reg)
+                                                        if (!origemInfo.origem && !origemInfo.comoConheceu) {
+                                                            return <span className="text-xs text-gray-500">—</span>
+                                                        }
+                                                        return (
+                                                            <div className="text-xs">
+                                                                <span className="font-semibold text-white block whitespace-nowrap">{rotuloOrigem(origemInfo.origem)}</span>
+                                                                <span className="text-gray-400 block mt-0.5">{origemInfo.comoConheceu || '—'}</span>
+                                                            </div>
+                                                        )
+                                                    })()}
                                                 </td>
 
                                                 {/* CONTATO & BOTÃO WHATSAPP 1 CLIQUE / MODAL */}
@@ -2702,6 +2776,8 @@ const RegistrationAdmin = () => {
                                             ['Idade', editingReg.participant.birth_date ? `${calculateAge(editingReg.participant.birth_date)} anos (${new Date(editingReg.participant.birth_date + 'T12:00:00').toLocaleDateString('pt-BR')})` : null],
                                             ['Sexo', editingReg.participant.gender],
                                             ['Paróquia', editingReg.participant.parish],
+                                            ['Origem', rotuloOrigem(atribuicaoDoRegistro(editingReg).origem)],
+                                            ['Como conheceu', atribuicaoDoRegistro(editingReg).comoConheceu],
                                             ['Cidade', editingReg.participant.city],
                                             ['Endereço', editingReg.participant.address],
                                             ['Kit', editingReg.kit_option],
