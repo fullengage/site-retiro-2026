@@ -173,3 +173,7 @@ O sistema rejeita intencionalmente o realismo de sombras difusas (skeuomorphism/
 - **Don't** aplicar cantos arredondados excessivos (`rounded-2xl`, `rounded-full` em botões principais de ação).
 - **Don't** diluir a personalidade visual com degradês translúcidos roxo/azul genéricos.
 - **Don't** sobrecarregar o usuário com animações lentas; transições devem ser rápidas e responsivas (0.15s a 0.2s com cubic-bezier firme).
+
+## Campanha /dna (Retiro DNA 2026)
+
+A landing do anúncio não usa a paleta do festival. Ela repete o cartaz B: creme `#FCF6E6`, marinho `#101F46` e terracota `#A54222`. O botão principal é a pílula terracota do cartaz. O restante do site continua no sistema Adonai / café.
