@@ -48,6 +48,14 @@ const RegistrationPage = () => {
     const [spouse, setSpouse] = useState({ name: '', birth_date: '' })
 
     const suggestionsRef = useRef<HTMLDivElement>(null)
+    const submitErrorRef = useRef<HTMLDivElement>(null)
+
+    const showFormError = (msg: string) => {
+        setError(msg)
+        setTimeout(() => {
+            submitErrorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }, 50)
+    }
 
     const [formData, setFormData] = useState({
         participantId: '',
@@ -245,26 +253,26 @@ const RegistrationPage = () => {
         if (!event) return
 
         if (!formData.full_name || !formData.email || !formData.phone) {
-            setError('Por favor, preencha todos os campos obrigatórios (Nome, E-mail e Telefone).')
+            showFormError('Por favor, preencha todos os campos obrigatórios (Nome, E-mail e Telefone).')
             return
         }
 
         if (isCoupleKit && (!spouse.name.trim() || !spouse.birth_date)) {
-            setError('Inscrição de casal: informe o nome e a data de nascimento do cônjuge.')
+            showFormError('Inscrição de casal: informe o nome e a data de nascimento do cônjuge.')
             return
         }
 
         const minAge = event.content?.min_age
         if (minAge) {
             if (!formData.birth_date) {
-                setError('Por favor, informe sua data de nascimento.')
+                showFormError('Por favor, informe sua data de nascimento.')
                 return
             }
             const limit = new Date((event.start_date || new Date().toISOString().slice(0, 10)) + 'T12:00:00')
             limit.setFullYear(limit.getFullYear() - minAge)
             const tooYoung = (d: string) => new Date(d + 'T12:00:00') > limit
             if (tooYoung(formData.birth_date) || (isCoupleKit && tooYoung(spouse.birth_date))) {
-                setError(`A inscrição é para maiores de ${minAge} anos. Crianças entram como filhos na inscrição do responsável.`)
+                showFormError(`A inscrição é para maiores de ${minAge} anos. Crianças entram como filhos na inscrição do responsável.`)
                 return
             }
         }
@@ -276,7 +284,7 @@ const RegistrationPage = () => {
         const validChildren = children.filter(c => c.name.trim()).map(c => ({ name: c.name.trim(), age: Number(c.age) || 0 }))
 
         if (needsTshirt1 && !formData.tshirt_size) {
-            setError('Por favor, selecione o tamanho da camiseta.')
+            showFormError('Por favor, selecione o tamanho da camiseta.')
             return
         }
 
@@ -314,7 +322,7 @@ const RegistrationPage = () => {
             window.scrollTo({ top: 0, behavior: 'smooth' })
         } catch (err: any) {
             console.error('Erro na inscrição:', err)
-            setError(err.message || 'Ocorreu um erro ao processar sua inscrição. Por favor, tente novamente.')
+            showFormError(err.message || 'Ocorreu um erro ao processar sua inscrição. Por favor, tente novamente.')
         } finally {
             setLoading(false)
         }
@@ -712,7 +720,7 @@ const RegistrationPage = () => {
                                                         <div className="text-right shrink-0">
                                                             {item.isRegisteredInActiveEvent ? (
                                                                 <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                                                    Já inscrito no Adonai
+                                                                    Já inscrito neste retiro
                                                                 </span>
                                                             ) : item.pastRetreats && item.pastRetreats.length > 0 ? (
                                                                 <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
@@ -754,13 +762,14 @@ const RegistrationPage = () => {
                                 {/* Data de Nascimento */}
                                 <div>
                                     <label className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
-                                        Data de Nascimento
+                                        Data de Nascimento {event?.content?.min_age ? '*' : ''}
                                     </label>
                                     <div className="relative">
                                         <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                         <input
                                             type="date"
                                             name="birth_date"
+                                            required={Boolean(event?.content?.min_age)}
                                             value={formData.birth_date}
                                             onChange={handleChange}
                                             className="w-full pl-10 pr-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-primary focus:ring-1 focus:ring-holi-primary text-sm transition-all"
@@ -1099,6 +1108,16 @@ const RegistrationPage = () => {
 
                         {/* SUBMIT BUTTON */}
                         <div className="pt-6 border-t border-white/10">
+                            {error && (
+                                <div
+                                    ref={submitErrorRef}
+                                    role="alert"
+                                    className="mb-4 p-4 bg-red-500/15 border border-red-500/40 rounded-2xl text-red-300 text-sm flex items-center gap-3"
+                                >
+                                    <AlertCircle size={20} className="shrink-0 text-red-400" />
+                                    <span>{error}</span>
+                                </div>
+                            )}
                             <button
                                 type="submit"
                                 disabled={loading}

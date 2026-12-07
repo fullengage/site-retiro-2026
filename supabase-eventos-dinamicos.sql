@@ -175,3 +175,6 @@ WHERE slug = 'dna-2026';
 
 -- 7. Remove a descrição do DNA (pedido do Richard)
 UPDATE events SET content = content - 'description' WHERE slug = 'dna-2026';
+
+-- 8. Libera Retiro DNA para todas as idades (remove restrição min_age)
+UPDATE events SET content = content - 'min_age' WHERE slug = 'dna-2026';
