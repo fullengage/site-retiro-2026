@@ -242,7 +242,8 @@ const RegistrationPage = () => {
 
     // Calcula valor do pagamento com base no kit selecionado
     const selectedKit = event?.kit_options.find(k => k.name === formData.kit_option) || event?.kit_options[0]
-    const paymentAmount = selectedKit?.price || 50
+    const paymentAmount = selectedKit?.price ?? 0
+    const isFreeRegistration = paymentAmount <= 0
     const needsTshirt1 = selectedKit?.includesTshirt || (selectedKit?.tshirtCount && selectedKit.tshirtCount >= 1) || formData.kit_option.includes('Camiseta')
     const needsTshirt2 = (selectedKit?.tshirtCount && selectedKit.tshirtCount >= 2) || formData.kit_option.includes('2 Camisetas')
     // ponytail: kit de casal detectado pelo nome ("casal"), dá pra virar flag no kit se surgir outro tipo
@@ -428,10 +429,15 @@ const RegistrationPage = () => {
                     <p className="text-gray-300 text-lg mb-8">
                         Que bênção ter você conosco no <strong className="text-white">{event.name}</strong>, {formData.full_name.split(' ')[0]}! <br />
                         <span className="text-sm text-gray-400 mt-2 block">
-                            Realize o pagamento via PIX para garantir sua vaga e envie o comprovante abaixo.
+                            {isFreeRegistration
+                                ? 'Sua inscrição gratuita foi confirmada com sucesso. Sua vaga já está garantida!'
+                                : 'Realize o pagamento via PIX para garantir sua vaga e envie o comprovante abaixo.'}
                         </span>
                     </p>
 
+                    {/* DADOS PIX E COMPROVANTE (apenas para eventos pagos) */}
+                    {!isFreeRegistration && (
+                    <>
                     {/* DADOS PIX */}
                     <div className="bg-black/50 border border-white/10 rounded-2xl p-6 mb-8 text-left relative overflow-hidden">
                         <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
@@ -529,11 +535,13 @@ const RegistrationPage = () => {
                             </p>
                         </div>
                     )}
+                    </>
+                    )}
 
                     {/* SUPORTE WHATSAPP */}
                     {event.pix_info.whatsappSupport && (
                         <div className="text-center text-sm text-gray-400">
-                            Dúvidas ou prefere enviar por WhatsApp?{' '}
+                            {isFreeRegistration ? 'Ficou com alguma dúvida? ' : 'Dúvidas ou prefere enviar por WhatsApp? '}
                             <a
                                 href={`https://wa.me/${event.pix_info.whatsappSupport}`}
                                 target="_blank"
@@ -946,7 +954,7 @@ const RegistrationPage = () => {
                                             </div>
                                         </div>
                                         <span className="text-lg font-black text-holi-secondary">
-                                            R$ {kit.price},00
+                                            {kit.price <= 0 ? 'Gratuito' : `R$ ${kit.price},00`}
                                         </span>
                                     </label>
                                 ))}
@@ -1129,13 +1137,19 @@ const RegistrationPage = () => {
                                     </>
                                 ) : (
                                     <>
-                                        <span>Garantir Vaga no {event?.name} — R$ {paymentAmount},00</span>
+                                        <span>
+                                            {isFreeRegistration
+                                                ? `Garantir Vaga Gratuita no ${event?.name}`
+                                                : `Garantir Vaga no ${event?.name} — R$ ${paymentAmount},00`}
+                                        </span>
                                         <ArrowRight size={20} />
                                     </>
                                 )}
                             </button>
                             <p className="text-center text-xs text-gray-500 mt-3">
-                                Ao se inscrever, você será direcionado para a tela de pagamento seguro via PIX.
+                                {isFreeRegistration
+                                    ? 'Inscrição 100% gratuita. Ao confirmar, sua vaga já estará garantida.'
+                                    : 'Ao se inscrever, você será direcionado para a tela de pagamento seguro via PIX.'}
                             </p>
                         </div>
                     </form>

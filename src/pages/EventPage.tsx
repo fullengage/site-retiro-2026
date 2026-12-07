@@ -184,7 +184,7 @@ export const EventPage = ({ event: initial }: { event?: EventItem }) => {
         dates.join(' e '),
         ...schedule.map(d => [noDash(d.title), d.hours].filter(Boolean).join(', ')),
         event.location || '',
-        minPrice !== null ? `A partir de R$ ${minPrice}` : ''
+        minPrice !== null ? (minPrice <= 0 ? 'Inscrição gratuita' : `A partir de R$ ${minPrice}`) : ''
     ].filter(Boolean)
 
     const playlists = (c.playlist_url || COMMUNITY_MUSIC).split(/\s+/).map(spotifyEmbed).filter(Boolean) as string[]
@@ -249,7 +249,7 @@ export const EventPage = ({ event: initial }: { event?: EventItem }) => {
                             <Link key={kit.id} to={registerUrl} className="group flex items-center justify-between gap-6 py-6 px-2 hover:bg-cafe-100/5">
                                 <span className="text-lg">{noDash(kit.name.replace(/\s*\(R\$[^)]*\)/, ''))}</span>
                                 <span className="flex items-center gap-4">
-                                    <span className="font-news text-4xl">R$ {kit.price}</span>
+                                    <span className="font-news text-4xl">{kit.price <= 0 ? 'Gratuito' : `R$ ${kit.price}`}</span>
                                     <ArrowRight className="text-cafe-300 transition-transform group-hover:translate-x-1" />
                                 </span>
                             </Link>
@@ -313,7 +313,7 @@ export const EventPage = ({ event: initial }: { event?: EventItem }) => {
                 image={c.hero_image}
                 eventName={event.name}
                 registerUrl={canRegister ? registerUrl : undefined}
-                badgeLabel={minPrice !== null ? `Inscreva-se por R$ ${minPrice}` : 'Inscreva-se'}
+                badgeLabel={minPrice !== null ? (minPrice <= 0 ? 'Inscreva-se gratuitamente' : `Inscreva-se por R$ ${minPrice}`) : 'Inscreva-se'}
                 panels={panels}
                 photos={photos}
                 info={info}
@@ -377,7 +377,7 @@ export const EventPage = ({ event: initial }: { event?: EventItem }) => {
                                 <Link key={kit.id} to={registerUrl} className="group flex items-center justify-between gap-6 py-6 hover:bg-cafe-300/15 transition-colors px-2">
                                     <span className="text-lg text-cafe-900">{noDash(kit.name.replace(/\s*\(R\$[^)]*\)/, ''))}</span>
                                     <span className="flex items-center gap-4">
-                                        <span className="font-news text-4xl text-cafe-700">R$ {kit.price}</span>
+                                        <span className="font-news text-4xl text-cafe-700">{kit.price <= 0 ? 'Gratuito' : `R$ ${kit.price}`}</span>
                                         <ArrowRight className="text-cafe-500 transition-transform group-hover:translate-x-1" />
                                     </span>
                                 </Link>
