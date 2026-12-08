@@ -1,0 +1,56 @@
+/* Landing da campanha Meta. Papel creme, marinho e terracota do cartaz B. */
+
+.dna-lp {
+    background: #fcf6e6;
+    color: #101f46;
+    color-scheme: light;
+    caret-color: #a54222;
+    scrollbar-color: #a54222 #fcf6e6;
+}
+
+.dna-lp ::selection {
+    background: #a54222;
+    color: #fcf6e6;
+}
+
+.dna-lp :focus-visible {
+    outline: 2px solid #101f46;
+    outline-offset: 3px;
+}
+
+.dna-lp .art-frame {
+    aspect-ratio: 1080 / 1364;
+}
+
+.dna-lp .art-frame picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.dna-lp .art-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+}
+
+@media (min-width: 768px) {
+    .dna-lp .art-frame {
+        aspect-ratio: 1080 / 1076;
+    }
+}
+
+.dna-lp summary {
+    list-style: none;
+}
+
+.dna-lp summary::-webkit-details-marker {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dna-lp .faq-icon {
+        transition: none;
+    }
+}

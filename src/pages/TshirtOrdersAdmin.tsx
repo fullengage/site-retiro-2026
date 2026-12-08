@@ -1069,7 +1069,7 @@ export default function TshirtOrdersAdmin() {
                                             type="text"
                                             value={formPhone}
                                             onChange={e => setFormPhone(e.target.value)}
-                                            placeholder="(17) 99999-9999"
+                                            placeholder="(DDD) 00000-0000"
                                             className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-holi-primary"
                                         />
                                     </div>

@@ -80,6 +80,12 @@ export interface Registration {
     assigned_angel?: string | null
     status: 'Pendente' | 'Confirmada' | 'Cancelada' | 'Presente'
     notes?: string | null
+    origem?: string | null
+    utm_source?: string | null
+    utm_medium?: string | null
+    utm_campaign?: string | null
+    fbclid?: string | null
+    como_conheceu?: string | null
     created_at?: string
     updated_at?: string
 }
@@ -108,6 +114,12 @@ export interface RegistrationDetailed {
     status: 'Pendente' | 'Confirmada' | 'Cancelada' | 'Presente'
     notes?: string | null
     children?: RegistrationChild[] | null
+    origem?: string | null
+    utm_source?: string | null
+    utm_medium?: string | null
+    utm_campaign?: string | null
+    fbclid?: string | null
+    como_conheceu?: string | null
     participant: Participant
     event: EventItem
     payment?: Payment | null

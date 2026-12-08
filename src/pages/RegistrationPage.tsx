@@ -11,6 +11,8 @@ import { fetchActiveEvent, fetchEventBySlug } from '../services/eventService'
 import { searchParticipantsByName, findParticipantByIdentifier, fetchParticipantHistory, ParticipantSearchResult } from '../services/participantService'
 import { createEventRegistration, uploadReceiptAndLinkPayment } from '../services/registrationService'
 import { EventItem, Participant, RegistrationChild } from '../types/database'
+import { comoConheceuValido, OPCOES_COMO_CONHECEU, persistirAtribuicao } from '../lib/attribution'
+import { garantirPixelMeta, rastrearPixel } from '../lib/metaPixel'
 
 const TSHIRT_SIZES = ['P', 'M', 'G', 'GG', 'XG']
 const PARISHES = [
@@ -73,7 +75,8 @@ const RegistrationPage = () => {
         kit_option: '',
         tshirt_size: '',
         tshirt_size_2: '',
-        notes: ''
+        notes: '',
+        como_conheceu: ''
     })
 
     // Fechar autocomplete ao clicar fora
@@ -86,6 +89,11 @@ const RegistrationPage = () => {
         document.addEventListener('mousedown', handleClickOutside)
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
+
+    // Guarda origem, UTMs e fbclid da URL (ou o que a landing já tinha salvo) até o envio.
+    useEffect(() => {
+        persistirAtribuicao(location.search)
+    }, [location.search])
 
     // Carregar dados do evento ativo (ADONAI 2026) e pré-selecionar kit pelo parâmetro URL ?pacote=
     useEffect(() => {
@@ -117,6 +125,11 @@ const RegistrationPage = () => {
         }
         loadEvent()
     }, [location.search])
+
+    // O pixel só entra na inscrição do DNA, e só se o ID estiver na variável de ambiente.
+    useEffect(() => {
+        if (event?.slug === 'dna-2026') garantirPixelMeta()
+    }, [event?.slug])
 
     // Busca com debounce ao digitar o Nome Completo
     useEffect(() => {
@@ -171,7 +184,8 @@ const RegistrationPage = () => {
             kit_option: event?.kit_options?.[0]?.name || '',
             tshirt_size: '',
             tshirt_size_2: '',
-            notes: ''
+            notes: '',
+            como_conheceu: ''
         })
         setError(null)
     }
@@ -258,6 +272,11 @@ const RegistrationPage = () => {
             return
         }
 
+        if (!comoConheceuValido(formData.como_conheceu)) {
+            setError('Selecione como você conheceu o retiro.')
+            return
+        }
+
         if (isCoupleKit && (!spouse.name.trim() || !spouse.birth_date)) {
             showFormError('Inscrição de casal: informe o nome e a data de nascimento do cônjuge.')
             return
@@ -292,6 +311,11 @@ const RegistrationPage = () => {
         setLoading(true)
         setError(null)
 
+        const atribuicao = {
+            ...persistirAtribuicao(location.search),
+            comoConheceu: formData.como_conheceu
+        }
+
         try {
             const result = await createEventRegistration({
                 participantData: {
@@ -314,8 +338,19 @@ const RegistrationPage = () => {
                 stayingOnSite: formData.staying_on_site,
                 paymentAmount,
                 notes: [coupleNote, formData.notes].filter(Boolean).join('\n'),
-                children: validChildren
+                children: validChildren,
+                atribuicao
             })
+
+            if (event.slug === 'dna-2026') {
+                garantirPixelMeta()
+                rastrearPixel('CompleteRegistration', {
+                    content_name: event.name,
+                    currency: 'BRL',
+                    value: paymentAmount,
+                    status: true
+                })
+            }
 
             setCreatedRegistrationId(result.registration.id)
             setCreatedPaymentId(result.payment.id)
@@ -839,7 +874,7 @@ const RegistrationPage = () => {
                                             value={formData.phone}
                                             onChange={handleChange}
                                             onBlur={(e) => handleCheckIdentifier('phone', e.target.value)}
-                                            placeholder="(11) 99999-9999"
+                                            placeholder="(DDD) 00000-0000"
                                             className="w-full pl-10 pr-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-secondary focus:ring-1 focus:ring-holi-secondary text-sm"
                                         />
                                     </div>
@@ -855,7 +890,7 @@ const RegistrationPage = () => {
                                         name="emergency_phone"
                                         value={formData.emergency_phone}
                                         onChange={handleChange}
-                                        placeholder="(11) 99999-9999"
+                                        placeholder="(DDD) 00000-0000"
                                         className="w-full px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-secondary text-sm"
                                     />
                                 </div>
@@ -904,6 +939,25 @@ const RegistrationPage = () => {
                                         <option value="">Selecione sua paróquia...</option>
                                         {PARISHES.map(p => (
                                             <option key={p} value={p}>{p}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div className="md:col-span-2">
+                                    <label htmlFor="como_conheceu" className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
+                                        Como conheceu o retiro? *
+                                    </label>
+                                    <select
+                                        id="como_conheceu"
+                                        name="como_conheceu"
+                                        required
+                                        value={formData.como_conheceu}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white focus:outline-none focus:border-holi-secondary text-sm"
+                                    >
+                                        <option value="">Selecione...</option>
+                                        {OPCOES_COMO_CONHECEU.map(opcao => (
+                                            <option key={opcao} value={opcao}>{opcao}</option>
                                         ))}
                                     </select>
                                 </div>

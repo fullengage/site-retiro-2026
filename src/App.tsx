@@ -19,6 +19,7 @@ import DonationAdmin from './pages/DonationAdmin'
 import ScheduleAdmin from './pages/ScheduleAdmin'
 import TshirtOrdersAdmin from './pages/TshirtOrdersAdmin'
 import ComingSoonPage from './pages/ComingSoonPage'
+import DnaLandingPage from './pages/DnaLandingPage'
 import AdminLayout from './components/AdminLayout'
 import AuthGuard from './components/AuthGuard'
 
@@ -35,13 +36,15 @@ function AppContent() {
     const { pathname } = useLocation()
     const isAdmin = pathname.startsWith('/admin')
     const isComingSoon = pathname === '/em-breve'
+    // Landing só do anúncio: sem menu do site, para o botão de inscrição ficar sozinho.
+    const isCampaign = pathname === '/dna'
     // Tema claro café/creme nas páginas de evento (home, /evento/*, /inscricao)
-    const isCream = pathname === '/' || pathname.startsWith('/evento/') || pathname === '/inscricao'
+    const isCream = !isCampaign && (pathname === '/' || pathname.startsWith('/evento/') || pathname === '/inscricao')
 
     return (
-        <div className={`min-h-screen bg-holi-dark text-gray-100 font-display ${isCream ? 'theme-cream' : ''} selection:bg-holi-primary selection:text-white overflow-x-clip`}>
-            {!isComingSoon && !isCream && <Background />}
-            {!isAdmin && !isComingSoon && <Navbar />}
+        <div className={`min-h-screen font-display ${isCampaign ? 'bg-[#FCF6E6] text-[#101F46]' : 'bg-holi-dark text-gray-100'} ${isCream ? 'theme-cream' : ''} selection:bg-holi-primary selection:text-white overflow-x-clip`}>
+            {!isComingSoon && !isCream && !isCampaign && <Background />}
+            {!isAdmin && !isComingSoon && !isCampaign && <Navbar />}
 
             <Routes>
                 <Route path="/" element={<HomePage />} />
@@ -52,6 +55,7 @@ function AppContent() {
                 <Route path="/cronograma" element={<SchedulePage />} />
                 <Route path="/noticias" element={<NewsPage />} />
                 <Route path="/inscricao" element={<RegistrationPage />} />
+                <Route path="/dna" element={<DnaLandingPage />} />
                 <Route path="/admin" element={<AdminLayout />}>
                     <Route index element={<NewsAdmin />} />
                     <Route path="dashboard" element={<Navigate to="/admin" replace />} />
@@ -69,7 +73,7 @@ function AppContent() {
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
 
-            {!isAdmin && !isComingSoon && (
+            {!isAdmin && !isComingSoon && !isCampaign && (
                 <footer className="py-12 bg-holi-surface border-t border-white/10 relative z-10">
                     <div className="max-w-7xl mx-auto px-4 text-center">
                         <div className="font-marker text-2xl mb-8">RETIROS • COMUNIDADE VOZ DE DEUS</div>
