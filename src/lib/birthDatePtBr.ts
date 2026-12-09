@@ -25,3 +25,9 @@ export const brToIso = (text: string): string => {
     if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return ''
     return `${match[3]}-${match[2]}-${match[1]}`
 }
+
+export const BIRTH_DATE_INVALID_MESSAGE = 'Informe a data no formato dd/mm/aaaa.'
+
+// Vazio é válido (o required do formulário cobre a obrigatoriedade). Data incompleta ou impossível não.
+export const birthDateValidityMessage = (text: string): string =>
+    !text || brToIso(text) ? '' : BIRTH_DATE_INVALID_MESSAGE

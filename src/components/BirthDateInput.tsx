@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { brToIso, isoToBr, maskBirthDate } from '../lib/birthDatePtBr'
+import { birthDateValidityMessage, brToIso, isoToBr, maskBirthDate } from '../lib/birthDatePtBr'
 
 type Props = {
     id?: string
@@ -17,14 +17,17 @@ export const BirthDateInput = ({ id, name, value, required, className, onChange 
     const [text, setText] = useState(() => isoToBr(value))
 
     useEffect(() => {
-        if (!focused.current) setText(isoToBr(value))
+        if (focused.current) return
+        const next = isoToBr(value)
+        setText(next)
+        ref.current?.setCustomValidity(birthDateValidityMessage(next))
     }, [value])
 
     const emit = (nextText: string) => {
         const masked = maskBirthDate(nextText)
         const iso = brToIso(masked)
         setText(masked)
-        ref.current?.setCustomValidity(!masked || iso ? '' : 'Informe a data no formato dd/mm/aaaa.')
+        ref.current?.setCustomValidity(birthDateValidityMessage(masked))
         onChange({
             target: { name: name ?? '', value: iso, type: 'text' }
         } as ChangeEvent<HTMLInputElement>)
