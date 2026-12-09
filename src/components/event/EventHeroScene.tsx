@@ -1,4 +1,5 @@
 import {
+    Component,
     lazy,
     Suspense,
     useCallback,
@@ -24,6 +25,20 @@ import { useAdaptiveQuality } from './scene3d/useAdaptiveQuality'
 import type { FocusTargetId, QualityTier, TouchLookState } from './scene3d/types'
 
 const Experience3D = lazy(() => import('./scene3d/Experience3D'))
+
+// Se o chunk 3D falhar, a home continua com a fachada estática e o botão de inscrição.
+class SceneErrorBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
+    state = { failed: false }
+    static getDerivedStateFromError() {
+        return { failed: true }
+    }
+    componentDidCatch() {
+        this.props.onFail()
+    }
+    render() {
+        return this.state.failed ? null : this.props.children
+    }
+}
 
 export type ScenePanel = {
     id: string
@@ -273,6 +288,28 @@ export const EventHeroScene = (p: Props) => {
 
     const quality: QualityTier = qualityOverride ?? initialQuality
     const canRender3D = checked && webglSupported && !contextLost && !forceStatic
+    // No celular a sala 3D só começa a baixar depois do primeiro paint, com o botão de inscrição já na tela.
+    const [allow3d, setAllow3d] = useState(() => !isMobile)
+    const [sceneFailed, setSceneFailed] = useState(false)
+    useEffect(() => {
+        if (!isMobile) {
+            setAllow3d(true)
+            return
+        }
+        if (allow3d) return
+        let cancelled = false
+        const enable = () => {
+            if (!cancelled) setAllow3d(true)
+        }
+        const idleId = window.requestIdleCallback?.(enable, { timeout: 2500 })
+        const timer = window.setTimeout(enable, 2000)
+        return () => {
+            cancelled = true
+            if (idleId !== undefined) window.cancelIdleCallback?.(idleId)
+            window.clearTimeout(timer)
+        }
+    }, [isMobile, allow3d])
+    const show3d = canRender3D && allow3d && !sceneFailed
 
     const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
 
@@ -295,7 +332,7 @@ export const EventHeroScene = (p: Props) => {
     const archScale = useTransform(scrollYProgress, [0, 0.38], [1, 7.5])
     const archRotY = useTransform(mx, m => m * 10)
     const archRotX = useTransform(my, m => -m * 7)
-    const fadeOut = useTransform(scrollYProgress, canRender3D ? [0, 0.48] : [0, 0.2], [1, 0])
+    const fadeOut = useTransform(scrollYProgress, show3d ? [0, 0.48] : [0, 0.2], [1, 0])
     const overlayEvents = useTransform(scrollYProgress, v => (v > 0.44 ? 'none' : 'auto'))
     const titleY = useTransform(scrollYProgress, [0, 0.25], [0, -140])
     const titleSpread = useTransform(scrollYProgress, [0, 0.25], ['-0.01em', '0.2em'])
@@ -439,7 +476,8 @@ export const EventHeroScene = (p: Props) => {
                 style={{ touchAction: 'pan-y' }}
             >
                 {/* Camada 3D WebGL (carregada progressivamente) */}
-                {canRender3D && (
+                {show3d && (
+                    <SceneErrorBoundary onFail={() => setSceneFailed(true)}>
                     <Suspense fallback={null}>
                         <Experience3D
                             progress={scrollYProgress}
@@ -465,10 +503,11 @@ export const EventHeroScene = (p: Props) => {
                             onDegradeQuality={handleDegradeQuality}
                         />
                     </Suspense>
+                    </SceneErrorBoundary>
                 )}
 
                 {/* Versao alternativa para dispositivos sem WebGL, reduced-motion estatico ou Modo 2D */}
-                {!canRender3D && (roomEntered || !webglSupported || forceStatic || prefersReducedMotion) && (
+                {!show3d && (roomEntered || !webglSupported || forceStatic || prefersReducedMotion) && (
                     <div className="absolute inset-0 z-20">
                         <RoomFallback
                             panels={p.panels}
@@ -487,7 +526,7 @@ export const EventHeroScene = (p: Props) => {
                 )}
 
                 {/* Preview imediato da fachada enquanto WebGL carrega progressivamente */}
-                {canRender3D && !sceneReady && !prefersReducedMotion && (
+                {show3d && !sceneReady && !prefersReducedMotion && (
                     <div
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#EEDEC8] via-[#E1CCB3] to-[#C9B19C] transition-opacity duration-500"
@@ -500,7 +539,7 @@ export const EventHeroScene = (p: Props) => {
                 )}
 
                 {/* Cabeçalho Hero da Entrada (some suavemente ao entrar na sala) */}
-                {!prefersReducedMotion && !(!canRender3D && roomEntered) && (
+                {!prefersReducedMotion && !(!show3d && roomEntered) && (
                     <>
                         <motion.div
                             style={{ opacity: fadeOut }}
@@ -560,7 +599,7 @@ export const EventHeroScene = (p: Props) => {
                                 className="order-1 md:order-2 relative mx-auto [perspective:900px]"
                                 style={{ width: 'min(58vw, 320px, 42vh)' }}
                             >
-                                {canRender3D ? (
+                                {show3d ? (
                                     <div className="aspect-[200/260]" />
                                 ) : (
                                     <motion.div
@@ -592,7 +631,7 @@ export const EventHeroScene = (p: Props) => {
                 )}
 
                 {/* HUD da Sala 3D (aparece quando o visitante entra pela porta) */}
-                {canRender3D && (
+                {show3d && (
                     <motion.div
                         style={{ opacity: prefersReducedMotion ? 1 : roomHudOpacity }}
                         className={`pointer-events-none absolute inset-x-0 top-20 bottom-4 z-20 flex flex-col justify-between px-4 md:px-10 ${
