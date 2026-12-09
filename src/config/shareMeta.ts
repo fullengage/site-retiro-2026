@@ -1,11 +1,11 @@
 /**
- * Texto do preço nas metas de compartilhamento (description, og:description, twitter:description).
+ * Frase do preço nas metas (description, og:description, twitter:description)
+ * e nos textos de inscrição que citam o valor.
  *
- * Quando o valor da inscrição for confirmado, troque só SHARE_PRICE_PHRASE.
- * O build grava as três metas a partir daqui (vite.config.ts).
- * O preço mostrado na página vem do evento no banco e não usa esta frase.
+ * A inscrição do Retiro DNA 2026 é gratuita. Troque só SHARE_PRICE_PHRASE
+ * se isso mudar. O build grava as três metas a partir daqui (vite.config.ts).
  */
-export const SHARE_PRICE_PHRASE = 'Inscrição R$ 30,00'
+export const SHARE_PRICE_PHRASE = 'Inscrição gratuita'
 
 export const META_DESCRIPTION =
     `Garanta sua vaga no Retiro DNA 2026 (12 e 13 de dezembro) com a Comunidade Voz de Deus. ${SHARE_PRICE_PHRASE} com área especial para as crianças.`

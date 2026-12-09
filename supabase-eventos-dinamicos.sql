@@ -138,8 +138,8 @@ VALUES (
     '2026-12-13',
     'Comunidade Voz de Deus - NH/SP',
     'active',
-    '[{"id": "dna_adulto_30", "name": "DNA — Inscrição adulto (R$ 30,00)", "price": 30, "includesTshirt": false},
-      {"id": "dna_casal_50", "name": "DNA — Inscrição casal (R$ 50,00)", "price": 50, "includesTshirt": false}]'::jsonb,
+    '[{"id": "dna_adulto_30", "name": "Inscrição gratuita", "price": 0, "includesTshirt": false},
+      {"id": "dna_casal_50", "name": "Inscrição gratuita — casal", "price": 0, "includesTshirt": false}]'::jsonb,
     (SELECT pix_info FROM events WHERE slug = 'adonai-2026'),
     '{
         "tagline": "12 e 13 de dezembro",
@@ -178,3 +178,12 @@ UPDATE events SET content = content - 'description' WHERE slug = 'dna-2026';
 
 -- 8. Libera Retiro DNA para todas as idades (remove restrição min_age)
 UPDATE events SET content = content - 'min_age' WHERE slug = 'dna-2026';
+
+-- 9. Inscrição do DNA é gratuita (decisão do Richard). Não foi executado no banco.
+-- O "casal" no nome mantém o campo do cônjuge no formulário. A frase pública é a de src/config/shareMeta.ts.
+UPDATE events
+SET kit_options = '[
+  {"id": "dna_adulto_30", "name": "Inscrição gratuita", "price": 0, "includesTshirt": false},
+  {"id": "dna_casal_50", "name": "Inscrição gratuita — casal", "price": 0, "includesTshirt": false}
+]'::jsonb
+WHERE slug = 'dna-2026';
