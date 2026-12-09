@@ -60,6 +60,7 @@ const daysUntil = (d?: string | null) =>
     d ? Math.ceil((new Date(d + 'T12:00:00').getTime() - Date.now()) / 86400000) : null
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const narrowScreen = () => window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
 
 // Abertura curta (1x por sessão): contador + frases tiradas da própria programação
 const Intro = ({ title, phrases, onDone }: { title: string; phrases: string[]; onDone: () => void }) => {
@@ -118,7 +119,8 @@ export const EventPage = ({ event: initial }: { event?: EventItem }) => {
     const { slug } = useParams()
     const [event, setEvent] = useState<EventItem | null>(initial || null)
     const [loading, setLoading] = useState(!initial)
-    const [showIntro, setShowIntro] = useState(() => !sessionStorage.getItem('intro-seen') && !reducedMotion())
+    // No celular a abertura "Preparando a casa" cobria o botão de inscrição. Ela fica só no desktop.
+    const [showIntro, setShowIntro] = useState(() => !sessionStorage.getItem('intro-seen') && !reducedMotion() && !narrowScreen())
     const [photos, setPhotos] = useState<ScenePhoto[]>([])
 
     // Fotos da galeria do site decoram a sala e o painel "Fotos"

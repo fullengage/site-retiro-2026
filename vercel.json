@@ -5,9 +5,29 @@
     "buildCommand": "npx vite build",
     "outputDirectory": "dist",
     "framework": "vite",
+    "headers": [
+        {
+            "source": "/robots.txt",
+            "headers": [
+                { "key": "Content-Type", "value": "text/plain; charset=utf-8" }
+            ]
+        },
+        {
+            "source": "/sitemap.xml",
+            "headers": [
+                { "key": "Content-Type", "value": "application/xml; charset=utf-8" }
+            ]
+        },
+        {
+            "source": "/og-image.png",
+            "headers": [
+                { "key": "Content-Type", "value": "image/png" }
+            ]
+        }
+    ],
     "rewrites": [
         {
-            "source": "/(.*)",
+            "source": "/((?!robots\\.txt|sitemap\\.xml|og-image\\.png).*)",
             "destination": "/index.html"
         }
     ]

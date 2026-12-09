@@ -11,6 +11,7 @@ import { fetchActiveEvent, fetchEventBySlug } from '../services/eventService'
 import { searchParticipantsByName, findParticipantByIdentifier, fetchParticipantHistory, ParticipantSearchResult } from '../services/participantService'
 import { createEventRegistration, uploadReceiptAndLinkPayment } from '../services/registrationService'
 import { EventItem, Participant, RegistrationChild } from '../types/database'
+import { BirthDateInput } from '../components/BirthDateInput'
 
 const TSHIRT_SIZES = ['P', 'M', 'G', 'GG', 'XG']
 const PARISHES = [
@@ -774,8 +775,7 @@ const RegistrationPage = () => {
                                     </label>
                                     <div className="relative">
                                         <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                        <input
-                                            type="date"
+                                        <BirthDateInput
                                             name="birth_date"
                                             required={Boolean(event?.content?.min_age)}
                                             value={formData.birth_date}
@@ -1029,12 +1029,11 @@ const RegistrationPage = () => {
                                         <label htmlFor="spouse_birth" className="block text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
                                             Nascimento do cônjuge *
                                         </label>
-                                        <input
+                                        <BirthDateInput
                                             id="spouse_birth"
-                                            type="date"
                                             value={spouse.birth_date}
                                             onChange={e => setSpouse(prev => ({ ...prev, birth_date: e.target.value }))}
-                                            className="w-full px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white focus:outline-none focus:border-holi-primary text-sm"
+                                            className="w-full px-4 py-3 bg-[#0d0714] border border-white/10 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:border-holi-primary text-sm"
                                         />
                                     </div>
                                 </div>

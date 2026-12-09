@@ -184,7 +184,7 @@ const DonationPage = () => {
                                                 <div className="text-sm text-gray-400 block pt-3 text-center">Banco: <span className="text-white font-bold">NuBank</span></div>
                                                 <div className="pt-6">
                                                     <a className="inline-block w-full bg-gradient-to-r from-holi-primary to-purple-600 hover:from-purple-600 hover:to-holi-primary text-white px-8 py-3.5 rounded-xl font-bold transition-all hover:scale-[1.02] shadow-[0_4px_15px_rgba(217,70,239,0.3)] uppercase tracking-widest text-sm text-center" href="https://nubank.com.br/cobrar/1jjzq7/69678b38-573f-414d-bf38-ee12068f29e9" target="_blank" rel="noopener noreferrer">
-                                                        Contribuir
+                                                        Contribuir com o Retiro DNA 2026
                                                     </a>
                                                 </div>
                                             </div>
@@ -351,7 +351,7 @@ const DonationPage = () => {
                     </div>
 
                     <div className="border-t border-gray-800 mt-20 pt-8 text-center text-sm text-gray-600 flex flex-col md:flex-row justify-between items-center gap-4">
-                        <p>© 2026 Retiro de Carnaval. Todos os direitos reservados.</p>
+                        <p>© 2026 Retiro DNA 2026. Todos os direitos reservados.</p>
                         <div className="flex gap-4 text-xs font-bold uppercase tracking-wider">
                             <a className="hover:text-white transition-colors" href="#">Privacidade</a>
                             <a className="hover:text-white transition-colors" href="#">Termos</a>

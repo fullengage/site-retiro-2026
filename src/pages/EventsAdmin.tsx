@@ -4,6 +4,7 @@ import { Plus, Save, Loader2, ExternalLink, Edit3, X } from 'lucide-react'
 import { fetchEvents, saveEvent } from '../services/eventService'
 import { EventItem } from '../types/database'
 import { parseKits, kitsToText, parseSchedule, scheduleToText } from '../lib/eventText'
+import { SHARE_PRICE_PHRASE } from '../config/shareMeta'
 
 const STATUS_LABEL: Record<EventItem['status'], string> = {
     active: 'Ativo (home + inscrições)',
@@ -199,7 +200,7 @@ export const EventsAdmin = () => {
                     <div>
                         <label className={label}>Opções de inscrição * — uma por linha: Nome | valor</label>
                         <textarea rows={3} className={`${input} font-mono`} value={form.kits}
-                            placeholder="Inscrição adulto (R$ 30,00) | 30" onChange={e => set('kits', e.target.value)} />
+                            placeholder={`${SHARE_PRICE_PHRASE} | 0`} onChange={e => set('kits', e.target.value)} />
                     </div>
 
                     <div>

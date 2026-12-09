@@ -9,7 +9,7 @@ import { PhotoGalleryWall } from './PhotoGalleryWall'
 import { RoomArchitecture } from './RoomArchitecture'
 import { SanctuaryWall } from './SanctuaryWall'
 import { TurntableCorner } from './TurntableCorner'
-import { useFpsMonitor } from './useAdaptiveQuality'
+import { useFpsMonitor } from './useFpsMonitor'
 import type { Experience3DProps, QualityTier } from './types'
 
 function FpsGuard({
